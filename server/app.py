@@ -35,6 +35,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from fastapi import FastAPI, HTTPException, Request, status  # noqa: E402
 from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html  # noqa: E402
 from fastapi.responses import HTMLResponse, JSONResponse, Response  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from fastapi.templating import Jinja2Templates  # noqa: E402
@@ -105,8 +106,11 @@ app = FastAPI(
     title="PMAS API",
     description=DESCRIPTION,
     version=__version__,
-    docs_url="/docs",
-    redoc_url="/redoc",
+    # Self-host the docs UI assets to keep the strict CSP intact.
+    # Default URLs (Swagger / ReDoc) are disabled here and re-served
+    # below from /static via custom handlers.
+    docs_url=None,
+    redoc_url=None,
     openapi_url="/openapi.json",
 )
 app.state.limiter = limiter
@@ -150,6 +154,35 @@ async def validation_handler(request: Request, exc: RequestValidationError) -> J
 
 # Warm the parameter cache at import (fail fast if parameters.yml is missing).
 get_params()
+
+
+# ---------------------------------------------------------------------------
+# Self-hosted Swagger UI / ReDoc.
+# ---------------------------------------------------------------------------
+
+
+@app.get("/docs", response_class=HTMLResponse, include_in_schema=False)
+async def custom_swagger_ui_html() -> HTMLResponse:
+    """Swagger UI served entirely from /static so CSP stays self-only."""
+    return get_swagger_ui_html(
+        openapi_url="/openapi.json",
+        title="PMAS API — Swagger UI",
+        swagger_js_url="/static/swagger-ui-bundle.js",
+        swagger_css_url="/static/swagger-ui.css",
+        swagger_favicon_url="/static/favicon.svg",
+    )
+
+
+@app.get("/redoc", response_class=HTMLResponse, include_in_schema=False)
+async def custom_redoc_html() -> HTMLResponse:
+    """ReDoc served entirely from /static so CSP stays self-only."""
+    return get_redoc_html(
+        openapi_url="/openapi.json",
+        title="PMAS API — ReDoc",
+        redoc_js_url="/static/redoc.standalone.js",
+        redoc_favicon_url="/static/favicon.svg",
+        with_google_fonts=False,
+    )
 
 
 # ---------------------------------------------------------------------------
