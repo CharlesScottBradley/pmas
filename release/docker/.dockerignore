@@ -1,0 +1,34 @@
+# Don't ship git, dev artifacts, IDE files, or large local-only datasets
+# into the image. We do ship the canonical-amyloid CSVs and the precomputed
+# proteome scores, but not the raw upstream FASTA dumps.
+
+.git
+.gitignore
+.gitattributes
+.github/
+.vscode/
+.idea/
+*.pyc
+*.pyo
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local-only or very large artifacts that don't need to ship in the image.
+data/proteomes/*.fasta
+data/proteomes/*.fasta.gz
+data/benchmarks/
+
+# Working / temp directories.
+results/
+methodology/
+references/
+
+# Internal-only documents.
+BLUEPRINT.md
+handoff.md
+
+# OS noise.
+.DS_Store
+Thumbs.db

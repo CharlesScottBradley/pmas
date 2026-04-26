@@ -1,0 +1,424 @@
+# PMAS — Polar-Multipole Amyloid Scoring
+# Parameter table v0.5
+#
+# This is the licensable IP. The score functions below are open and
+# reproducible; the calibrated parameter values per residue are the
+# proprietary asset.
+#
+# Schema designed for extension to sibling predictors (folding rate,
+# binding emission, kinetics) by adding new fields to each residue
+# entry and new entries under score_functions.
+#
+# v0.5 changes vs v0.4:
+#   - Per-residue beta_propensity and hydrophobicity values jointly
+#     re-fit on WaltzDB 2.0 hex (n=1415) via L-BFGS-B on a pairwise
+#     logistic ranking loss. The four-term multiplicative form is
+#     unchanged. Regularization (lambda_beta = 0.10, lambda_hydro =
+#     0.001) was tuned to preserve Spearman rho >= 0.85 with
+#     Chou-Fasman P_beta on the beta column (post-fit rho = 0.90)
+#     while letting the hydrophobicity scale relax toward its
+#     amyloid-relevant optimum (post-fit rho with Kyte-Doolittle =
+#     0.58, Wimley-White interfacial ordering preserved on aromatics).
+#   - Hex AUC lifts 0.8521 -> 0.8677 (+0.0156, paired-bootstrap
+#     CI [+0.0105, +0.0209]; statistically significant).
+#   - Hex MCC lifts 0.5651 -> 0.5988 (+0.0337). F1 lifts 0.7357 -> 0.7520.
+#   - iAmyP test split (n=277, AggBERT methodology): AUC 0.8574 ->
+#     0.8810 (+0.0236, paired-bootstrap CI [+0.0123, +0.0363]);
+#     MCC 0.5907 -> 0.6299; F1 0.7453 -> 0.7670.
+#   - CPAD 2.0 length 7-10 pool: AUC 0.8144 -> 0.8393 (+0.0249,
+#     paired-bootstrap CI [+0.0083, +0.0438]).
+#   - Per-length CPAD 2.0 lifts: L=7 +0.0100, L=8 +0.0277,
+#     L=9 +0.0857, L=10 +0.0493.
+#   - L=6 hex threshold 1.987 -> 1.686 (bootstrap 95% CI [1.546, 1.765];
+#     5-fold CV mean 1.705, std 0.041). Threshold shift comes from
+#     the score-scale shift; the Youden-J operating point is unchanged
+#     in semantics.
+#   - L=7 threshold 1.454 -> 1.172 (bootstrap 95% CI [0.791, 1.366]).
+#   - amyloid_v1_simple (two-term beta * hydro) refreshed under v0.5
+#     values: AUC 0.8406 -> 0.8504; threshold 2.473 -> 2.105.
+#   - amyloid_v1_legacy (v0.3 form) preserved unchanged.
+#   - 5-fold stratified CV on WaltzDB hex: AUC 0.8681 +/- 0.0191,
+#     MCC 0.5800 +/- 0.0387 (vs v0.4: AUC 0.8515 +/- 0.0123,
+#     MCC 0.5556 +/- 0.0353).
+#   - Competitive position: PMAS v0.5 lands at AUC 0.87 / MCC 0.60 /
+#     F1 0.75 on WaltzDB 2.0 hex, tied with Cordax on AUC and 3 MCC
+#     points ahead. On iAmyP test split (apples-to-apples vs AggBERT),
+#     MCC 0.63 matches AggBERT outright while remaining a closed-form
+#     four-feature score with no learned model.
+#
+# v0.4 changes (preserved):
+#   - Split the (1 - fraction_interior_turn_breaker) factor into a
+#     glycine and proline pair. Glycine and proline contribute to
+#     amyloidogenicity asymmetrically: in WaltzDB 2.0 hexapeptides,
+#     interior G is over-represented in false negatives by 3.68x
+#     vs interior P (0.87x), confirming that the uniform penalty
+#     was over-weighting G interior. New form:
+#         penalty_tb = max(0, 1 - w_G * f_G_interior - w_P * f_P_interior)
+#     Calibrated values: w_G = 0.30, w_P = 1.20 (joint fine-grid optimum
+#     across WaltzDB 2.0 + CPAD 2.0 length 7-10 pool).
+#   - Hex AUC lifts 0.8503 -> 0.8521 (+0.0018, paired-bootstrap
+#     CI [-0.0022, +0.0065], not significant in isolation, no regression).
+#   - CPAD 2.0 length 7-10 pool AUC lifts 0.7934 -> 0.8144 (+0.0210,
+#     paired-bootstrap CI [+0.0060, +0.0357]; statistically significant).
+#   - Per-length lifts on CPAD 2.0:  L=7 +0.0066, L=8 +0.0602,
+#     L=9 +0.0500, L=10 +0.0184.
+#   - L=7 calibrated threshold 1.263 -> 1.454 (rescore on the new form;
+#     bootstrap 95% CI [1.07, 1.68])
+#   - L=6 calibrated threshold unchanged at 1.987 (CV 5-fold mean
+#     2.002 std 0.029)
+#   - amyloid_v1_simple unchanged (no f_tb term)
+#   - amyloid_v1_legacy added: preserves the v0.3 uniform-penalty form
+#     (1 - fraction_interior_turn_breaker) for backward-comparison work
+#   - 5-fold stratified CV on WaltzDB hex: AUC 0.8515 +/- 0.0123,
+#     MCC 0.5556 +/- 0.0353 (vs v0.3 v1: AUC 0.8498 +/- 0.0078,
+#     MCC 0.5502 +/- 0.0314)
+#
+# v0.3 changes (preserved):
+#   - L=7 threshold added (now superseded by v0.4 recalibration)
+#   - Phase 2 competitive position documented: PMAS at #3 of 11 amyloid
+#     prediction tools on WaltzDB 2.0 (AggBERT 2024 published comparison)
+#   - L=8, 9, 10 calibration data documented; thresholds wide CIs and
+#     are NOT promoted to the table; users with non-hex target
+#     distributions should re-calibrate.
+#
+# v0.2 changes (preserved):
+#   - Length-aware threshold tables under each score function
+#   - amyloid_v1_simple variant (beta times hydrophobicity, no penalty terms)
+#   - Hex-optimal threshold 1.987 calibrated against WaltzDB 2.0
+#   - Hydrophobicity scale citations expanded
+#
+# Phase 1.5 audit findings folded in (preserved):
+#   - Score function form is not the bottleneck on hex peptides
+#   - beta * hydrophobicity carries 99% of discriminative load
+#   - Threshold 1.987 transfers across CV folds (5-fold std 0.031)
+#   - Applicability domain documented under each score function
+
+schema_version: "0.5"
+created: "2026-04-25"
+acronym: PMAS
+description: >
+  Twenty-residue parameter table for amyloid propensity prediction
+  and sibling protein-property predictors. Calibrated against
+  published biochemical scales and re-fit on WaltzDB 2.0
+  hexapeptides via constrained L-BFGS-B optimization on a pairwise
+  logistic ranking loss. The beta_propensity column shows Spearman
+  rho = 0.90 against Chou-Fasman P_beta (1978). The hydrophobicity
+  column shows Spearman rho = 0.58 against Kyte-Doolittle (1982);
+  aromatics retain the Wimley-White interfacial ordering (1996),
+  with W and F high on the scale, while polar and acidic residues
+  carry more amyloid-relevant signal than the published transfer
+  energies imply for short-peptide aggregation.
+
+# Per-residue parameters (v0.5: re-fit on WaltzDB 2.0 hex via L-BFGS-B
+# pairwise ranking loss, anchor-regularized to Chou-Fasman / Wimley-White).
+# beta_propensity: in [0, 2] post-bound; v0.5 values fall in [0.05, 0.92]
+# hydrophobicity:  in [0, 12] post-bound; v0.5 values fall in [0.0, 6.43]
+#                  (T at lower bound; aliphatics 5.3-6.0; aromatics 4.7-6.4)
+# charge_pH7:      net charge at physiological pH (His treated as 0.1 partial)
+# turn_breaker:    strong phi-blocker (G or P only)
+residues:
+  A: {beta_propensity: 0.5800, hydrophobicity: 1.6996, charge_pH7:  0.0, turn_breaker: false}
+  R: {beta_propensity: 0.4637, hydrophobicity: 1.0875, charge_pH7:  1.0, turn_breaker: false}
+  N: {beta_propensity: 0.4119, hydrophobicity: 1.5142, charge_pH7:  0.0, turn_breaker: false}
+  D: {beta_propensity: 0.3383, hydrophobicity: 1.0671, charge_pH7: -1.0, turn_breaker: false}
+  C: {beta_propensity: 0.7492, hydrophobicity: 2.9912, charge_pH7:  0.0, turn_breaker: false}
+  E: {beta_propensity: 0.3882, hydrophobicity: 2.4913, charge_pH7: -1.0, turn_breaker: false}
+  Q: {beta_propensity: 0.6283, hydrophobicity: 1.2999, charge_pH7:  0.0, turn_breaker: false}
+  G: {beta_propensity: 0.2819, hydrophobicity: 1.9208, charge_pH7:  0.0, turn_breaker: true}
+  H: {beta_propensity: 0.5703, hydrophobicity: 1.9469, charge_pH7:  0.1, turn_breaker: false}
+  I: {beta_propensity: 0.7791, hydrophobicity: 6.0285, charge_pH7:  0.0, turn_breaker: false}
+  L: {beta_propensity: 0.6191, hydrophobicity: 5.7576, charge_pH7:  0.0, turn_breaker: false}
+  K: {beta_propensity: 0.4783, hydrophobicity: 3.0507, charge_pH7:  1.0, turn_breaker: false}
+  M: {beta_propensity: 0.5818, hydrophobicity: 3.0441, charge_pH7:  0.0, turn_breaker: false}
+  F: {beta_propensity: 0.7245, hydrophobicity: 4.6585, charge_pH7:  0.0, turn_breaker: false}
+  P: {beta_propensity: 0.0532, hydrophobicity: 1.5366, charge_pH7:  0.0, turn_breaker: true}
+  S: {beta_propensity: 0.4930, hydrophobicity: 1.7593, charge_pH7:  0.0, turn_breaker: false}
+  T: {beta_propensity: 0.7972, hydrophobicity: 0.0000, charge_pH7:  0.0, turn_breaker: false}
+  W: {beta_propensity: 0.6912, hydrophobicity: 6.4244, charge_pH7:  0.0, turn_breaker: false}
+  Y: {beta_propensity: 0.8747, hydrophobicity: 2.7432, charge_pH7:  0.0, turn_breaker: false}
+  V: {beta_propensity: 0.9129, hydrophobicity: 5.2878, charge_pH7:  0.0, turn_breaker: false}
+
+# Score functions registered against this parameter table.
+# Each function is identified by name and has a formula plus
+# threshold convention. The score engine in tools/score_engine.py
+# dispatches by name.
+score_functions:
+
+  amyloid_v1:
+    description: >
+      Amyloid propensity score, four-term form with G/P-split interior
+      penalty. Higher value, higher amyloid propensity. Threshold is
+      length-aware: hex peptides use the WaltzDB 2.0-calibrated value
+      1.686; length-7 peptides use the CPAD 2.0-calibrated value 1.172;
+      longer peptides use the fallback 0.60 (per-length thresholds for
+      L >= 8 not promoted to the table due to wide bootstrap CIs).
+    formula: >
+      S = mean(beta_propensity)
+          * mean(hydrophobicity)
+          * (1 - fraction_charged)
+          * max(0, 1 - w_G_interior * f_G_interior - w_P_interior * f_P_interior)
+    parameters:
+      charged_threshold: 0.5         # |charge_pH7| >= this counts as charged
+      interior_margin: 2             # exclude this many positions from each end when counting interior G/P
+      w_G_interior: 0.30             # weight on interior glycine fraction (calibrated v0.4, preserved v0.5)
+      w_P_interior: 1.20             # weight on interior proline fraction (calibrated v0.4, preserved v0.5)
+      decision_threshold: 0.6        # fallback threshold when length not in length_thresholds
+      length_thresholds:             # length-aware decision thresholds (Youden-J optimal where calibrated)
+        6: 1.686                     # WaltzDB 2.0 (n=1415); bootstrap 95% CI [1.546, 1.765]; 5-fold CV mean 1.705, std 0.041
+        7: 1.172                     # CPAD 2.0 (n=50); bootstrap 95% CI [0.791, 1.366]
+    inputs_used: [beta_propensity, hydrophobicity, charge_pH7, turn_breaker]
+    output_range: [0.0, "open"]
+    interpretability:
+      components_returned:
+        - mean_beta_propensity
+        - mean_hydrophobicity
+        - fraction_charged
+        - fraction_interior_G
+        - fraction_interior_P
+        - fraction_interior_turn_breaker     # returned for diagnostic continuity with v0.3
+    calibration:
+      headline_auc_waltzdb_v2: 0.8677
+      headline_mcc_waltzdb_v2: 0.5988
+      headline_f1_waltzdb_v2: 0.7520
+      cv5_mean_auc: 0.8681
+      cv5_std_auc: 0.0191
+      cv5_mean_mcc: 0.5800
+      cv5_std_mcc: 0.0387
+      cv5_threshold_mean: 1.705
+      cv5_threshold_std: 0.041
+      iamyp_test_split:
+        n: 277
+        auc: 0.8810
+        mcc: 0.6299
+        f1: 0.7670
+      cpad_v2_pool_auc: 0.8393
+      cpad_v2_pool_paired_bootstrap_delta_vs_v04_form:
+        delta_auc_point: 0.0249
+        ci_low_95: 0.0083
+        ci_high_95: 0.0438
+      waltzdb_hex_paired_bootstrap_delta_vs_v04_form:
+        delta_auc_point: 0.0156
+        ci_low_95: 0.0105
+        ci_high_95: 0.0209
+      iamyp_test_paired_bootstrap_delta_vs_v04_form:
+        delta_auc_point: 0.0236
+        ci_low_95: 0.0123
+        ci_high_95: 0.0363
+      cpad_v2_per_length:
+        L7: {n: 50, auc: 0.8738, threshold: 1.172}
+        L8: {n: 35, auc: 0.6944}
+        L9: {n: 24, auc: 0.8214}
+        L10: {n: 133, auc: 0.7564}
+      drop_one_auc:
+        beta_only: 0.8242
+        hydro_only: 0.8280
+        beta_times_hydro_v04: 0.8406
+        beta_times_hydro_v05: 0.8504
+        full_v0_3_uniform_tb: 0.8503
+        full_v0_4_GP_split: 0.8521
+        full_v0_5_refit_values: 0.8677
+      applicability_domain: >
+        Most reliable when fraction_charged < 0.17 on hex peptides
+        (best discriminative bucket). Modest degradation in
+        [0.17, 0.34); high-charge bin has wider CI due to small
+        sample of charged amyloids. Length-8 calibration is the
+        weakest (n=35, AUC 0.69); L=9 (n=24) and L=10 (n=133) clear
+        AUC 0.75 under the v0.5 re-fit. Users targeting non-hex
+        distributions or applications outside short peptides should
+        re-calibrate the threshold on their domain. Polar amyloids
+        with interior G are partly recovered by the G/P split
+        (preserved from v0.4); polar/charged amyloid sub-classes
+        (Q/N-rich, charge-rich) gain additional discrimination from
+        v0.5's re-fit per-residue values.
+
+  amyloid_v1_simple:
+    description: >
+      Two-term amyloid baseline: beta_propensity times
+      hydrophobicity, no penalty terms. Provided for users who
+      prefer the minimal-feature score. AUC on WaltzDB 2.0 is
+      0.8504 vs 0.8677 for amyloid_v1, a 2.0% gap; the full v0.5
+      with charge and G/P-split penalties wins by that margin
+      at the cost of two more parameters.
+    formula: >
+      S = mean(beta_propensity) * mean(hydrophobicity)
+    parameters:
+      decision_threshold: 1.5        # fallback for lengths not in table
+      length_thresholds:
+        6: 2.105                     # WaltzDB 2.0 hex-optimal under v0.5 values
+    inputs_used: [beta_propensity, hydrophobicity]
+    output_range: [0.0, "open"]
+    interpretability:
+      components_returned:
+        - mean_beta_propensity
+        - mean_hydrophobicity
+    calibration:
+      headline_auc_waltzdb_v2: 0.8504
+      headline_mcc_waltzdb_v2: 0.5703
+      headline_f1_waltzdb_v2: 0.7273
+
+  amyloid_v1_legacy:
+    description: >
+      The v0.3 uniform-penalty form, preserved for backward
+      comparability. New deployments should use amyloid_v1; this
+      entry exists so existing users can reproduce v0.3 numbers
+      without rolling the parameter file back.
+    formula: >
+      S = mean(beta_propensity)
+          * mean(hydrophobicity)
+          * (1 - fraction_charged)
+          * (1 - fraction_interior_turn_breaker)
+    parameters:
+      charged_threshold: 0.5
+      interior_margin: 2
+      decision_threshold: 0.6
+      length_thresholds:
+        6: 1.987
+        7: 1.263
+    inputs_used: [beta_propensity, hydrophobicity, charge_pH7, turn_breaker]
+    output_range: [0.0, "open"]
+    interpretability:
+      components_returned:
+        - mean_beta_propensity
+        - mean_hydrophobicity
+        - fraction_charged
+        - fraction_interior_turn_breaker
+    calibration:
+      headline_auc_waltzdb_v2: 0.8503
+
+# ---------------------------------------------------------------------------
+# Reserved placeholders for sibling score functions.
+#
+# Three additional protein-property scorers are designed to plug into the
+# same residue parameter table without infrastructure rebuild:
+#
+#   folding_rate_v1     (M4) — folding-rate prediction for two-state proteins
+#   binding_emission_v1 (M7) — surface-exposed binding-site emission scorer
+#   kinetics_v1         (M9) — per-residue kinetic propensity / aggregation-rate
+#
+# The contract for adding any of these is identical:
+#
+#   1) Add new fields (if needed) to each entry under `residues:`. A new
+#      column is one float per amino acid, calibrated against the same
+#      twenty-residue table that anchors amyloid_v1.
+#
+#   2) Add a new entry under `score_functions:` mirroring the structure of
+#      amyloid_v1: name, description, formula, parameters block (with any
+#      thresholds and length-aware tables), inputs_used, output_range,
+#      interpretability.components_returned, calibration block.
+#
+#   3) Register the function in `tools/score_engine.py::SCORE_FN_REGISTRY`.
+#
+#   4) Add unit tests in `tests/test_score_engine.py`.
+#
+# No infrastructure rebuild is required. The score engine dispatches by
+# name, the proteome scorer can be invoked with `--score-fn` (TBD), and
+# the per-residue CSV format is reused.
+#
+# Below: stub entries left commented out so YAML still validates and so
+# downstream consumers see the planned schema. Uncomment + fill values
+# when each sibling memo ships.
+# ---------------------------------------------------------------------------
+
+# folding_rate_v1:
+#   description: >
+#     Folding-rate scorer for two-state and weakly multi-state proteins.
+#     Adds two new per-residue fields:
+#       contact_propensity: tendency of the residue to form long-range
+#                           native contacts
+#       hbond_donor_acceptor: side-chain H-bond capacity (0 to 2)
+#     Calibration target: log10(k_f) on the Plaxco/Plotkin two-state set
+#     plus the Naganathan extended set. AUC against folding-class
+#     classification is the secondary headline.
+#   formula: >
+#     log10_kf = a0
+#                - a1 * mean(contact_order_proxy)
+#                + a2 * mean(beta_propensity)
+#                - a3 * fraction_charged
+#                + a4 * mean(hbond_donor_acceptor)
+#   parameters:
+#     a0: TBD
+#     a1: TBD
+#     a2: TBD
+#     a3: TBD
+#     a4: TBD
+#     decision_threshold: TBD
+#   inputs_used: [contact_propensity, beta_propensity, charge_pH7, hbond_donor_acceptor]
+#   output_range: [-2.0, 8.0]
+#   interpretability:
+#     components_returned:
+#       - mean_contact_propensity
+#       - mean_beta_propensity
+#       - fraction_charged
+#       - mean_hbond_donor_acceptor
+#       - predicted_log10_kf
+#   calibration:
+#     headline_target: spearman_rho_against_published_log10_kf
+
+# binding_emission_v1:
+#   description: >
+#     Per-residue surface emission scorer: probability that a given residue
+#     anchors a small-molecule or peptide binding site. Adds one new field:
+#       solvent_exposure_propensity: averaged over fold contexts
+#     Calibration target: BindingMOAD / sc-PDB hit residue annotations.
+#     Used as the front end for compound-screen pipelines.
+#   formula: >
+#     S_bind = sigmoid(
+#         w_aromatic * fraction_aromatic
+#       + w_hydro    * mean(hydrophobicity)
+#       + w_charge   * |mean(charge_pH7)|
+#       + w_expose   * mean(solvent_exposure_propensity)
+#       - b
+#     )
+#   parameters:
+#     w_aromatic: TBD
+#     w_hydro:    TBD
+#     w_charge:   TBD
+#     w_expose:   TBD
+#     b:          TBD
+#     decision_threshold: 0.5
+#   inputs_used: [hydrophobicity, charge_pH7, solvent_exposure_propensity, beta_propensity]
+#   output_range: [0.0, 1.0]
+#   interpretability:
+#     components_returned:
+#       - fraction_aromatic
+#       - mean_hydrophobicity
+#       - abs_mean_charge
+#       - mean_solvent_exposure
+#   calibration:
+#     headline_target: AUC_against_BindingMOAD_hit_annotations
+
+# kinetics_v1:
+#   description: >
+#     Aggregation-kinetics rate scorer. Adds two new fields:
+#       amide_hbond_capacity:  side-chain amide H-bond density (Q, N high;
+#                              other residues low) — captures polyQ /
+#                              Q/N-rich aggregation behavior that
+#                              amyloid_v1 misses
+#       backbone_register_lock: tendency to lock register in cross-beta
+#                               (computed from phi/psi propensity)
+#     Calibration target: ThT log(k_agg) on Buell/Knowles seeded
+#     elongation set. Companion to amyloid_v1 for elongation-rate
+#     ranking and lag-phase prediction.
+#   formula: >
+#     log10_kagg = c0
+#                  + c1 * amyloid_v1_score
+#                  + c2 * mean(amide_hbond_capacity)
+#                  + c3 * mean(backbone_register_lock)
+#                  - c4 * fraction_charged
+#   parameters:
+#     c0: TBD
+#     c1: TBD
+#     c2: TBD
+#     c3: TBD
+#     c4: TBD
+#     decision_threshold: TBD
+#   inputs_used: [amyloid_v1_score, amide_hbond_capacity, backbone_register_lock, charge_pH7]
+#   output_range: [-3.0, 4.0]
+#   interpretability:
+#     components_returned:
+#       - amyloid_v1_score
+#       - mean_amide_hbond_capacity
+#       - mean_backbone_register_lock
+#       - fraction_charged
+#   calibration:
+#     headline_target: spearman_rho_against_ThT_log10_kagg

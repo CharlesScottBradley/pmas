@@ -1,0 +1,36 @@
+{
+  "schema_version": "0.5",
+  "score_functions": [
+    "amyloid_v1",
+    "amyloid_v1_simple"
+  ],
+  "hex_threshold_v05": 1.686,
+  "source": {
+    "name": "UniProt reference human proteome (UP000005640)",
+    "scope": "SwissProt-reviewed canonical sequences",
+    "endpoint": "https://rest.uniprot.org/uniprotkb/stream",
+    "query": "(proteome:UP000005640) AND (reviewed:true)",
+    "format": "fasta",
+    "fetched": "2026-04-25",
+    "fasta_sha256": "89b398077ec571c34bd67fd10fc1640eeae37d1421d6f84c3a8a94e1db88dac3"
+  },
+  "output_csv_sha256": "355427761724efdecc58cbcc38079df7d29202e874f506afe6b5b3f6bb0184cf",
+  "n_records": 20416,
+  "n_with_hex_window": 20413,
+  "n_max_hex_above_threshold_v05": 20318,
+  "fraction_with_max_hex_amyloid_call": 0.9953,
+  "total_residues_scored": 11411735,
+  "max_hex_score_v05_distribution": {
+    "n": 20413,
+    "min": 0.742,
+    "p10": 2.6296,
+    "p25": 2.9776,
+    "median": 3.3695,
+    "mean": 3.3555,
+    "p75": 3.7553,
+    "p90": 4.121,
+    "p99": 4.5698,
+    "max": 4.8272
+  },
+  "note": "Regenerated under PMAS v0.5 parameters (re-fit beta and hydrophobicity values, four-term form unchanged). Threshold lowered from 1.987 (v0.4) to 1.686 (v0.5) due to score-scale shift; the Youden-J operating point semantics are preserved."
+}

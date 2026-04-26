@@ -1,0 +1,30 @@
+# Trim the build context to what the image actually needs.
+.git
+.gitignore
+.pytest_cache
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+
+# Internal-only directories.
+methodology/
+results/
+data/
+references/
+handoff.md
+BLUEPRINT.md
+
+# CLI bundle's release artifacts the API doesn't need.
+release/canonical_amyloids/
+release/human_proteome_scores.csv
+release/human_proteome_scores.provenance.json
+release/docker/
+release/examples/
+release/README.md
+
+# Other tool output.
+*.png
+*.svg
+*.pdf
+.DS_Store

@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PMAS — Polar-Multipole Amyloid Scoring</title>
+<meta name="robots" content="index,follow">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<style>
+:root {
+  --fg: #1a1a1a;
+  --bg: #fafaf7;
+  --accent: #2c3e50;
+  --muted: #7f8c8d;
+  --border: #d6d4ce;
+  --code-bg: #f0eee9;
+  --result-bg: #ffffff;
+  --error: #c0392b;
+  --ok: #27ae60;
+  --warn: #d35400;
+}
+* { box-sizing: border-box; }
+html { font-size: 16px; }
+body {
+  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: var(--fg);
+  background: var(--bg);
+  line-height: 1.55;
+  margin: 0;
+  padding: 0;
+}
+.container {
+  max-width: 740px;
+  margin: 0 auto;
+  padding: 2.4rem 1.4rem 4rem;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 2.2rem;
+  text-decoration: none;
+  color: var(--fg);
+  width: fit-content;
+}
+.brand-mark {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+.brand-wordmark {
+  font-size: 0.92rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+.brand-wordmark .bullet {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  background: var(--muted);
+  border-radius: 50%;
+  margin: 0 0.45em;
+  vertical-align: middle;
+}
+.brand:hover .brand-wordmark { color: var(--accent); }
+h1 {
+  font-size: 1.7rem;
+  font-weight: 600;
+  margin: 0 0 0.3rem;
+  letter-spacing: -0.01em;
+}
+.subtitle {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin: 0 0 2rem;
+}
+.calibration {
+  font-size: 0.78rem;
+  color: var(--muted);
+  background: var(--code-bg);
+  padding: 0.7rem 0.9rem;
+  border-radius: 4px;
+  margin-bottom: 2rem;
+  border: 1px solid var(--border);
+}
+.calibration strong { color: var(--fg); }
+.tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: -1px;
+  flex-wrap: wrap;
+}
+.tab {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  padding: 0.55rem 1rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  color: var(--muted);
+  border-radius: 4px 4px 0 0;
+  margin-right: 4px;
+}
+.tab.active {
+  background: var(--bg);
+  color: var(--fg);
+  font-weight: 600;
+  border-bottom: 1px solid var(--bg);
+  position: relative;
+  z-index: 2;
+}
+.panel {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  padding: 1.4rem;
+  border-radius: 0 4px 4px 4px;
+  margin-bottom: 1.6rem;
+}
+form { margin: 0; }
+label {
+  display: block;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 0.4rem;
+  margin-top: 0.9rem;
+}
+label:first-child { margin-top: 0; }
+textarea, input[type="text"], input[type="number"], select {
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  font-family: inherit;
+  font-size: 0.92rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--fg);
+}
+textarea {
+  resize: vertical;
+  min-height: 4rem;
+  word-break: break-all;
+}
+textarea:focus, input:focus, select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.row {
+  display: flex;
+  gap: 0.8rem;
+}
+.row > * { flex: 1; }
+.checkbox-row {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+}
+.checkbox-row label {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.85rem;
+  color: var(--fg);
+  gap: 0.35rem;
+}
+.checkbox-row input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+}
+button.submit {
+  margin-top: 1.2rem;
+  padding: 0.7rem 1.4rem;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 3px;
+}
+button.submit:hover { background: #1f2d3a; }
+button.submit:disabled { background: var(--muted); cursor: wait; }
+.results {
+  margin-top: 1.6rem;
+  background: var(--result-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1.2rem;
+  font-size: 0.86rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+  display: none;
+  max-height: 600px;
+  overflow-y: auto;
+}
+.results.show { display: block; }
+.results.error { color: var(--error); border-color: var(--error); }
+.results img { max-width: 100%; height: auto; display: block; }
+.results .summary {
+  font-weight: 600;
+  font-size: 1.0rem;
+  margin-bottom: 0.6rem;
+  color: var(--fg);
+}
+.results .verdict-amyloid { color: var(--error); font-weight: 600; }
+.results .verdict-not { color: var(--ok); font-weight: 600; }
+.results .verdict-warn { color: var(--warn); font-weight: 600; }
+.results .json-toggle {
+  margin-top: 0.8rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+  cursor: pointer;
+  text-decoration: underline;
+}
+.results .json-block {
+  display: none;
+  background: var(--code-bg);
+  padding: 0.7rem;
+  border-radius: 3px;
+  margin-top: 0.6rem;
+  font-size: 0.78rem;
+  overflow-x: auto;
+}
+.results .json-block.show { display: block; }
+.kv { margin: 0.25rem 0; }
+.kv .k { color: var(--muted); display: inline-block; min-width: 9rem; }
+.kv .v { color: var(--fg); font-weight: 500; }
+footer {
+  margin-top: 3rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+footer a { color: var(--muted); text-decoration: underline; }
+footer a:hover { color: var(--fg); }
+.example-link {
+  font-size: 0.78rem;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  margin-right: 0.8rem;
+}
+.example-link:hover { color: #1f2d3a; }
+.examples-row { margin-top: 0.4rem; }
+.docs-row {
+  margin-top: 1rem;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.docs-row a { color: var(--accent); text-decoration: underline; }
+@media (max-width: 540px) {
+  .row { flex-direction: column; }
+  .container { padding: 1.4rem 1rem 3rem; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+<a class="brand" href="https://coracleresearch.com" rel="noopener">
+  <img class="brand-mark" src="/static/coracle-mark.svg" alt="">
+  <span class="brand-wordmark">Coracle<span class="bullet"></span>Research</span>
+</a>
+
+<h1>PMAS</h1>
+<p class="subtitle">Polar-Multipole Amyloid Scoring &mdash; closed-form four-feature peptide / protein amyloid scorer with structural sidecar.</p>
+
+<div class="calibration">
+<strong>v{{ version }} calibration:</strong>
+WaltzDB&nbsp;hex AUC&nbsp;0.8677, MCC&nbsp;0.5970 (production).
+iAmyP&nbsp;test AUC&nbsp;0.8810. CPAD&nbsp;pool AUC&nbsp;0.8393.
+Tied with Cordax on WaltzDB AUC; matches AggBERT MCC at iAmyP&nbsp;Youden-J.
+</div>
+
+<div class="tabs" role="tablist">
+  <button class="tab active" data-tab="score" role="tab">Score</button>
+  <button class="tab" data-tab="mutate" role="tab">Mutate</button>
+  <button class="tab" data-tab="structural" role="tab">Structural</button>
+  <button class="tab" data-tab="coaggregate" role="tab">Coaggregate</button>
+  <button class="tab" data-tab="visualize" role="tab">Visualize</button>
+</div>
+
+<div class="panel">
+
+<form id="score-form" class="tab-form active">
+  <label for="score-sequence">Sequence (one-letter codes)</label>
+  <textarea id="score-sequence" required spellcheck="false">KLVFFAE</textarea>
+  <div class="examples-row">
+    <button type="button" class="example-link" data-target="score-sequence" data-seq="KLVFFAE">A&beta;42 KLVFFAE core</button>
+    <button type="button" class="example-link" data-target="score-sequence" data-seq="VVPVVV">VVPVVV (proline)</button>
+    <button type="button" class="example-link" data-target="score-sequence" data-seq="QQQQQQ">polyQ hex</button>
+  </div>
+  <label for="score-fn">Score function</label>
+  <select id="score-fn">
+    {% for fn in score_functions %}
+    <option value="{{ fn }}"{% if fn == "amyloid_v1" %} selected{% endif %}>{{ fn }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="submit">Score sequence</button>
+</form>
+
+<form id="mutate-form" class="tab-form" style="display:none">
+  <label for="mutate-sequence">Wildtype sequence</label>
+  <textarea id="mutate-sequence" required spellcheck="false">DAEFRHDSGYEVHHQKLVFFAEDVGSNKGAIIGLMVGGVVIA</textarea>
+  <div class="examples-row">
+    <button type="button" class="example-link" data-target="mutate-sequence" data-seq="DAEFRHDSGYEVHHQKLVFFAEDVGSNKGAIIGLMVGGVVIA">A&beta;42</button>
+    <button type="button" class="example-link" data-target="mutate-sequence" data-seq="MDVFMKGLSKAKEGVVAAAEKTKQGVAEAAGKTKEGVLYVGSKTKEGVVHGVATVAEKTKEQVTNVGGAVVTGVTAVAQKTVEGAGSIAAATGFVKKDQLGKNEEGAPQEGILEDMPVDPDNEAYEMPSEEGYQDYEPEA">&alpha;-synuclein</button>
+  </div>
+  <label for="mutations">Mutations (comma- or space-separated)</label>
+  <input type="text" id="mutations" required spellcheck="false" placeholder="e.g. E22Q or E22Q,V36A" value="E22Q">
+  <div class="examples-row">
+    <button type="button" class="example-link" data-target="mutations" data-seq="E22Q">E22Q (Dutch)</button>
+    <button type="button" class="example-link" data-target="mutations" data-seq="A21G">A21G (Flemish)</button>
+    <button type="button" class="example-link" data-target="mutations" data-seq="A53T">A53T (PD)</button>
+  </div>
+  <button type="submit" class="submit">Compare wildtype vs mutant</button>
+</form>
+
+<form id="structural-form" class="tab-form" style="display:none">
+  <label for="structural-sequence">Sequence</label>
+  <textarea id="structural-sequence" required spellcheck="false">DAEFRHDSGYEVHHQKLVFFAEDVGSNKGAIIGLMVGGVVIA</textarea>
+  <label for="structural-mutations">Mutations (optional)</label>
+  <input type="text" id="structural-mutations" spellcheck="false" placeholder="e.g. E22Q (leave empty for plain summary)">
+  <label for="structural-hex-delta">Hex-delta (PMAS Δ, used for narrative tag if mutations supplied)</label>
+  <input type="number" id="structural-hex-delta" value="0.0" step="0.001">
+  <button type="submit" class="submit">Annotate structural context</button>
+</form>
+
+<form id="coaggregate-form" class="tab-form" style="display:none">
+  <label for="coagg-seq-a">Sequence A</label>
+  <textarea id="coagg-seq-a" required spellcheck="false">DAEFRHDSGYEVHHQKLVFFAEDVGSNKGAIIGLMVGGVVIA</textarea>
+  <div class="row">
+    <div>
+      <label for="coagg-label-a">Label A</label>
+      <input type="text" id="coagg-label-a" value="abeta42">
+    </div>
+    <div>
+      <label for="coagg-label-b">Label B</label>
+      <input type="text" id="coagg-label-b" value="alpha_synuclein">
+    </div>
+  </div>
+  <label for="coagg-seq-b">Sequence B</label>
+  <textarea id="coagg-seq-b" required spellcheck="false">MDVFMKGLSKAKEGVVAAAEKTKQGVAEAAGKTKEGVLYVGSKTKEGVVHGVATVAEKTKEQVTNVGGAVVTGVTAVAQKTVEGAGSIAAATGFVKKDQLGKNEEGAPQEGILEDMPVDPDNEAYEMPSEEGYQDYEPEA</textarea>
+  <button type="submit" class="submit">Score co-aggregation compatibility</button>
+</form>
+
+<form id="visualize-form" class="tab-form" style="display:none">
+  <label for="visualize-sequence">Sequence (min 6 residues)</label>
+  <textarea id="visualize-sequence" required spellcheck="false">DAEFRHDSGYEVHHQKLVFFAEDVGSNKGAIIGLMVGGVVIA</textarea>
+  <label for="visualize-mutations">Mutations (optional, for WT/MT overlay)</label>
+  <input type="text" id="visualize-mutations" spellcheck="false" placeholder="e.g. E22Q">
+  <div class="checkbox-row">
+    <label><input type="checkbox" id="vis-components"> components panel</label>
+    <label><input type="checkbox" id="vis-anchor"> anchor shading</label>
+    <label><input type="checkbox" id="vis-z"> Z-impedance</label>
+    <label><input type="checkbox" id="vis-classes" checked> class colors</label>
+  </div>
+  <button type="submit" class="submit">Render PMAS profile plot</button>
+</form>
+
+<div id="results" class="results"></div>
+
+</div><!-- panel -->
+
+<div class="docs-row">
+For programmatic access: <a href="/docs">interactive API docs (/docs)</a> &middot;
+<a href="/openapi.json">OpenAPI schema</a> &middot;
+<a href="/v1/health">health</a>
+</div>
+
+<footer>
+  PMAS &mdash; open-source under Apache 2.0 (engine) and a separate license for the parameter table.
+  No tracking cookies. Results are computed server-side and not retained.
+  <br>
+  <a href="https://coracleresearch.com">coracleresearch.com</a>
+</footer>
+
+</div><!-- container -->
+
+<script>
+(function () {
+  // Tab switching.
+  const tabs = document.querySelectorAll('.tab');
+  const forms = document.querySelectorAll('.tab-form');
+  tabs.forEach(t => t.addEventListener('click', () => {
+    tabs.forEach(x => x.classList.remove('active'));
+    forms.forEach(f => f.style.display = 'none');
+    t.classList.add('active');
+    const target = document.getElementById(t.dataset.tab + '-form');
+    if (target) target.style.display = 'block';
+    document.getElementById('results').classList.remove('show', 'error');
+  }));
+
+  // Example sequence pre-fill helpers.
+  document.querySelectorAll('.example-link').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.dataset.target);
+      if (target) target.value = btn.dataset.seq;
+    });
+  });
+
+  // Common helpers.
+  const results = document.getElementById('results');
+  function showError(msg) {
+    results.innerHTML = '<div class="summary">Error</div>' + escapeHtml(msg);
+    results.classList.add('show', 'error');
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[c]));
+  }
+  function kv(k, v, cls) {
+    const vc = cls ? ` class="v ${cls}"` : ' class="v"';
+    return `<div class="kv"><span class="k">${escapeHtml(k)}</span><span${vc}>${escapeHtml(v)}</span></div>`;
+  }
+  function jsonBlock(data) {
+    const id = 'json-' + Math.random().toString(36).slice(2, 9);
+    return `<button type="button" class="json-toggle" onclick="document.getElementById('${id}').classList.toggle('show')">show / hide raw JSON</button><pre id="${id}" class="json-block">${escapeHtml(JSON.stringify(data, null, 2))}</pre>`;
+  }
+
+  async function postJSON(url, body) {
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!resp.ok) {
+      let msg = 'HTTP ' + resp.status;
+      try { const j = await resp.json(); msg = j.detail || msg; } catch (e) {}
+      throw new Error(msg);
+    }
+    return resp.json();
+  }
+
+  function setLoading(btn) {
+    btn.disabled = true;
+    const old = btn.textContent;
+    btn.textContent = 'Working...';
+    return () => { btn.disabled = false; btn.textContent = old; };
+  }
+
+  // Score handler.
+  document.getElementById('score-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const undo = setLoading(e.submitter);
+    try {
+      const data = await postJSON('/v1/score', {
+        sequence: document.getElementById('score-sequence').value.trim(),
+        score_fn: document.getElementById('score-fn').value,
+      });
+      const verdict = data.decision === 'amyloid' ? 'verdict-amyloid' : 'verdict-not';
+      results.innerHTML = '<div class="summary">Score: ' + Number(data.score).toFixed(4)
+        + ' (' + escapeHtml(data.score_fn) + ', threshold ' + Number(data.threshold).toFixed(3) + ')</div>'
+        + kv('decision', data.decision, verdict)
+        + kv('length', data.length)
+        + kv('mean_beta_propensity', data.components.mean_beta_propensity)
+        + kv('mean_hydrophobicity', data.components.mean_hydrophobicity)
+        + kv('fraction_charged', data.components.fraction_charged)
+        + jsonBlock(data);
+      results.className = 'results show';
+    } catch (err) { showError(err.message); }
+    finally { undo(); }
+  });
+
+  // Mutate handler.
+  document.getElementById('mutate-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const undo = setLoading(e.submitter);
+    try {
+      const data = await postJSON('/v1/mutate', {
+        sequence: document.getElementById('mutate-sequence').value.trim(),
+        mutations: document.getElementById('mutations').value.trim(),
+        score_fn: 'amyloid_v1',
+      });
+      const tag = data.structural_diff?.narrative_tag || '';
+      const tagCls = tag.includes('mechanism_dominant') ? 'verdict-warn'
+        : tag.includes('cross_seeding') || tag.includes('hex_propensity_dominant') ? 'verdict-amyloid'
+        : '';
+      results.innerHTML = '<div class="summary">Δ score = ' + (data.full_delta >= 0 ? '+' : '') + Number(data.full_delta).toFixed(4) + '</div>'
+        + kv('WT score', Number(data.full_wt_score).toFixed(4) + ' (' + data.full_wt_call + ')')
+        + kv('MT score', Number(data.full_mt_score).toFixed(4) + ' (' + data.full_mt_call + ')')
+        + kv('rescued hex', data.n_rescued)
+        + kv('created hex', data.n_created)
+        + kv('max-hex WT', data.max_hex_wt_seq + ' @ pos ' + data.max_hex_wt_position + ' (' + Number(data.max_hex_wt_score).toFixed(3) + ')')
+        + kv('max-hex MT', data.max_hex_mt_seq + ' @ pos ' + data.max_hex_mt_position + ' (' + Number(data.max_hex_mt_score).toFixed(3) + ')')
+        + kv('narrative tag', tag, tagCls)
+        + jsonBlock(data);
+      results.className = 'results show';
+    } catch (err) { showError(err.message); }
+    finally { undo(); }
+  });
+
+  // Structural handler.
+  document.getElementById('structural-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const undo = setLoading(e.submitter);
+    try {
+      const muts = document.getElementById('structural-mutations').value.trim();
+      const body = {
+        sequence: document.getElementById('structural-sequence').value.trim(),
+        hex_delta: parseFloat(document.getElementById('structural-hex-delta').value) || 0,
+      };
+      if (muts) body.mutations = muts;
+      const data = await postJSON('/v1/structural-context', body);
+      const s = data.summary;
+      let html = '<div class="summary">Structural sidecar (' + s.sequence.length + ' aa)</div>'
+        + kv('z-break gaps', s.z_break_positions.length)
+        + kv('beta-anchor cluster residues', s.anchor_cluster_positions.length);
+      if (data.diff) {
+        html += kv('risk level', data.diff.risk_level)
+          + kv('narrative tag', data.diff.narrative_tag, data.diff.risk_level === 'high' ? 'verdict-warn' : '')
+          + kv('Z-breaks added', JSON.stringify(data.diff.z_breaks_added))
+          + kv('Z-breaks removed', JSON.stringify(data.diff.z_breaks_removed));
+      }
+      html += jsonBlock(data);
+      results.innerHTML = html;
+      results.className = 'results show';
+    } catch (err) { showError(err.message); }
+    finally { undo(); }
+  });
+
+  // Coaggregate handler.
+  document.getElementById('coaggregate-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const undo = setLoading(e.submitter);
+    try {
+      const data = await postJSON('/v1/coaggregate', {
+        seq_a: document.getElementById('coagg-seq-a').value.trim(),
+        seq_b: document.getElementById('coagg-seq-b').value.trim(),
+        label_a: document.getElementById('coagg-label-a').value.trim() || 'seq_a',
+        label_b: document.getElementById('coagg-label-b').value.trim() || 'seq_b',
+      });
+      const tagCls = data.narrative_tag === 'cross_seeding_compatible' ? 'verdict-amyloid'
+        : data.narrative_tag === 'low_compatibility' || data.narrative_tag === 'unlikely_pair' ? 'verdict-not'
+        : 'verdict-warn';
+      results.innerHTML = '<div class="summary">Pair: ' + escapeHtml(data.label_a) + ' &harr; ' + escapeHtml(data.label_b) + '</div>'
+        + kv('A hotspots', data.n_a_hotspots)
+        + kv('B hotspots', data.n_b_hotspots)
+        + kv('max similarity', Number(data.max_similarity).toFixed(4))
+        + kv('compatible pairs', data.n_compat_pairs)
+        + kv('asymmetric A→B', Number(data.score_a_to_b).toFixed(4))
+        + kv('asymmetric B→A', Number(data.score_b_to_a).toFixed(4))
+        + kv('narrative tag', data.narrative_tag, tagCls)
+        + jsonBlock(data);
+      results.className = 'results show';
+    } catch (err) { showError(err.message); }
+    finally { undo(); }
+  });
+
+  // Visualize handler — fetches PNG bytes, renders inline.
+  document.getElementById('visualize-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const undo = setLoading(e.submitter);
+    try {
+      const muts = document.getElementById('visualize-mutations').value.trim();
+      const body = {
+        sequence: document.getElementById('visualize-sequence').value.trim(),
+        components: document.getElementById('vis-components').checked,
+        anchor_shading: document.getElementById('vis-anchor').checked,
+        z_impedance: document.getElementById('vis-z').checked,
+        with_classes: document.getElementById('vis-classes').checked,
+        format: 'png',
+        dpi: 150,
+      };
+      if (muts) body.mutations = muts;
+      const resp = await fetch('/v1/visualize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (!resp.ok) {
+        let msg = 'HTTP ' + resp.status;
+        try { const j = await resp.json(); msg = j.detail || msg; } catch (er) {}
+        throw new Error(msg);
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      results.innerHTML = '<div class="summary">PMAS profile plot</div><img src="' + url + '" alt="PMAS profile plot">';
+      results.className = 'results show';
+    } catch (err) { showError(err.message); }
+    finally { undo(); }
+  });
+})();
+</script>
+</body>
+</html>

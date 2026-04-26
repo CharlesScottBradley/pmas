@@ -1,0 +1,21 @@
+# PMAS — runtime dependencies
+# Pinned for reproducibility. Last updated 2026-04-25.
+PyYAML==6.0.3
+numpy>=2.0.0,<3.0
+scikit-learn>=1.4.0,<2.0
+matplotlib>=3.9.0,<4.0
+
+# REST API server (server/app.py). Optional; only needed if running
+# the FastAPI server. Keep these last so a CLI-only install can drop
+# them without affecting tools/.
+fastapi>=0.110.0,<1.0
+uvicorn[standard]>=0.29.0,<1.0
+pydantic>=2.6.0,<3.0
+jinja2>=3.1.0,<4.0
+slowapi>=0.1.9,<1.0
+httpx>=0.27.0,<1.0  # used by tests/test_api.py via FastAPI TestClient
+
+# Phase 2+ additions (uncomment as needed):
+# pandas>=2.2.0
+# requests>=2.32.0
+# biopython>=1.84

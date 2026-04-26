@@ -1,0 +1,89 @@
+# PMAS container manifest
+# Describes the contents and contract of the pmas:0.4 image.
+# Used by downstream consumers (CI, sales-engineering decks, registry
+# listings) to summarize what ships and how it behaves.
+
+image:
+  name: pmas
+  version: "0.4"
+  base: "python:3.12-slim"
+  build_context: "."
+  dockerfile: "release/docker/Dockerfile"
+  build_command: "docker build -t pmas:0.4 -f release/docker/Dockerfile ."
+
+contents:
+  engine:
+    - tools/score_engine.py
+    - tools/proteome_scorer.py
+  parameters:
+    - release/parameters.yml
+  curated_assets:
+    - release/canonical_amyloids/canonical_amyloids.fasta
+    - "release/canonical_amyloids/*.csv"
+    - release/canonical_amyloids/ANNOTATIONS.md
+    - release/human_proteome_scores.csv
+    - release/human_proteome_scores.provenance.json
+  documentation:
+    - release/README.md
+    - release/calibration_notes.md
+  tests:
+    - tests/test_score_engine.py
+
+runtime:
+  python: "3.12"
+  pinned_dependencies:
+    - PyYAML==6.0.3
+    - "numpy>=2.0.0,<3.0"
+    - "scikit-learn>=1.4.0,<2.0"
+  user: "pmas:pmas (uid 1000)"
+  workdir: "/opt/pmas"
+  pythonpath: "/opt/pmas"
+
+entrypoints:
+  - subcommand: score
+    description: Single sequence or FASTA scoring.
+    examples:
+      - pmas score --sequence KLVFFAE
+      - pmas score --fasta /work/in.fasta --score-fn amyloid_v1_simple
+  - subcommand: proteome
+    description: Per-protein summary CSV via sliding hex window.
+    examples:
+      - pmas proteome --input /work/uniprot.fasta --output /work/scores.csv
+  - subcommand: per-residue
+    description: Per-position CSV per FASTA record.
+    examples:
+      - pmas per-residue --input /work/canonical.fasta --output /work/per_residue/
+  - subcommand: test
+    description: Run the unit-test suite (19 tests).
+  - subcommand: help
+    description: Print the help message.
+
+healthcheck:
+  command: "python tools/score_engine.py --sequence KLVFFAE"
+  expected_score_decision: "amyloid"
+  hex_threshold: 1.987
+
+calibration_summary:
+  schema_version: "0.4"
+  score_functions: [amyloid_v1, amyloid_v1_simple, amyloid_v1_legacy]
+  amyloid_v1:
+    headline_auc_waltzdb_v2: 0.8521
+    headline_mcc_waltzdb_v2: 0.5651
+    headline_f1_waltzdb_v2: 0.7357
+    cv5_mean_auc: 0.8515
+    cv5_std_auc: 0.0123
+    cpad_v2_pool_auc: 0.8144
+    cpad_v2_pool_paired_bootstrap_delta_vs_v0_3:
+      delta_auc_point: 0.0210
+      ci_low_95: 0.0060
+      ci_high_95: 0.0357
+  iamyp_test_split:
+    auc: 0.8574
+    mcc: 0.591
+
+reproduction:
+  smoke_test_after_build:
+    - "docker run --rm pmas:0.4 score --sequence KLVFFAE"
+    - "docker run --rm pmas:0.4 test"
+  benchmark_re_run:
+    - "docker run --rm -v $(pwd)/data/benchmarks:/data pmas:0.4 score --fasta /data/waltzdb_v2/canonical.fasta"
